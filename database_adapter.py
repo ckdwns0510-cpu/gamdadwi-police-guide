@@ -32,7 +32,7 @@ class HybridRow(dict):
 
 
 def row_factory(cursor):
-    cols = [c.name for c in cursor.description]
+    cols = [c.name for c in (cursor.description or ())]
     return lambda values: HybridRow(cols, values)
 
 
