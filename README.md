@@ -83,3 +83,8 @@ python -m pytest -q
 ```
 
 테스트에는 임시 DB와 별도의 테스트용 계정을 사용하며 실제 DB를 수정하지 않습니다.
+
+
+## Render 무료 배포
+
+무료 배포용 자세한 절차는 [`DEPLOY_FREE.md`](DEPLOY_FREE.md)를 참고하세요. Neon DB를 연결하면 관리자·가이드·업로드 이미지가 PostgreSQL에 저장됩니다.

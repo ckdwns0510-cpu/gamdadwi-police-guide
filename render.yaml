@@ -3,24 +3,20 @@ services:
     name: gamdadwi-police-guide
     runtime: python
     region: singapore
-    plan: starter
+    plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT --workers 1
     healthCheckPath: /
     envVars:
-      - key: DATA_DIR
-        value: /var/data
       - key: COOKIE_SECURE
         value: "1"
       - key: TRUSTED_HOSTS
         value: "*.onrender.com"
       - key: SESSION_SECRET
         generateValue: true
+      - key: DATABASE_URL
+        sync: false
       - key: INITIAL_ADMIN_USERNAME
         value: gampolice0510
       - key: INITIAL_ADMIN_PASSWORD
         sync: false
-    disk:
-      name: police-guide-data
-      mountPath: /var/data
-      sizeGB: 1

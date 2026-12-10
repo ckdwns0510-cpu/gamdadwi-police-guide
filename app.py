@@ -1,4 +1,4 @@
-"""감다뒤 경찰서 시민 가이드 - FastAPI + SQLite.
+"""감다뒤 경찰서 시민 가이드 - FastAPI + SQLite(local) / Postgres(cloud).
 
 실행: python app.py
 배포할 때는 환경변수 SESSION_SECRET, COOKIE_SECURE, TRUSTED_HOSTS,
@@ -27,6 +27,7 @@ import bleach
 from fastapi import FastAPI, Request, UploadFile, File
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from database_adapter import DBConn, PG_ENABLED, create_db_connection, make_pg_schema
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from PIL import Image, UnidentifiedImageError
 from starlette.middleware.sessions import SessionMiddleware
@@ -57,7 +58,8 @@ app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET, same_site="lax"
 allowed_hosts = os.environ.get("TRUSTED_HOSTS", "*").split(",")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=[x.strip() for x in allowed_hosts])
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
-app.mount("/media", StaticFiles(directory=MEDIA_DIR), name="media")
+if not PG_ENABLED:
+    app.mount("/media", StaticFiles(directory=MEDIA_DIR), name="media")
 
 views = Environment(loader=FileSystemLoader(BASE_DIR / "templates"), autoescape=select_autoescape(["html", "xml"]))
 views.filters["dt"] = lambda value: (value or "").replace("T", " ")[:16]
@@ -106,10 +108,7 @@ def verify_password(password: str, encoded: str) -> bool:
 
 @contextmanager
 def dbconn():
-    db = sqlite3.connect(DB_FILE, timeout=8)
-    db.row_factory = sqlite3.Row
-    db.execute("PRAGMA foreign_keys=ON")
-    db.execute("PRAGMA busy_timeout=8000")
+    db = create_db_connection(DB_FILE)
     try:
         yield db
         db.commit()
@@ -122,7 +121,7 @@ def dbconn():
 
 def init_db(initial_username: str | None = None, initial_password: str | None = None, examples: bool = True) -> None:
     with dbconn() as db:
-        db.executescript("""
+        schema = """
         CREATE TABLE IF NOT EXISTS users (
           id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE,
           password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('owner','editor')),
@@ -154,9 +153,22 @@ def init_db(initial_username: str | None = None, initial_password: str | None = 
         );
         CREATE INDEX IF NOT EXISTS idx_guide_category ON guides(category_id,sort_order);
         CREATE INDEX IF NOT EXISTS idx_revision_guide ON revisions(guide_id,id DESC);
-        """)
-        if 'version' not in [x[1] for x in db.execute('PRAGMA table_info(guides)')]:
-            db.execute('ALTER TABLE guides ADD COLUMN version INTEGER NOT NULL DEFAULT 1')
+        """
+        if PG_ENABLED:
+            db.executescript(make_pg_schema(schema))
+            db.execute('ALTER TABLE guides ADD COLUMN IF NOT EXISTS version INTEGER NOT NULL DEFAULT 1')
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS media_files (
+                    filename TEXT PRIMARY KEY,
+                    data BYTEA NOT NULL,
+                    mime_type TEXT NOT NULL,
+                    uploaded_at TEXT NOT NULL
+                );
+            """)
+        else:
+            db.executescript(schema)
+            if 'version' not in [x[1] for x in db.execute('PRAGMA table_info(guides)')]:
+                db.execute('ALTER TABLE guides ADD COLUMN version INTEGER NOT NULL DEFAULT 1')
         if not db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
             username = initial_username or os.getenv("INITIAL_ADMIN_USERNAME")
             password = initial_password or os.getenv("INITIAL_ADMIN_PASSWORD")
@@ -174,7 +186,7 @@ def init_db(initial_username: str | None = None, initial_password: str | None = 
                 db.execute("INSERT INTO revisions(guide_id,title,body_html,status,editor_name,created_at,action) VALUES (?,?,?,'published','시스템',?,'예시 생성')", (cur2.lastrowid,title,body,created))
 
 
-def log_event(db: sqlite3.Connection, actor: sqlite3.Row, event: str, detail: str) -> None:
+def log_event(db: DBConn, actor, event: str, detail: str) -> None:
     db.execute("INSERT INTO audit_logs (actor_id,actor_name,event,detail,created_at) VALUES (?,?,?,?,?)", (actor["id"],actor["username"],event,detail[:400],now()))
 
 
@@ -229,7 +241,7 @@ def flash(request: Request):
     return request.session.pop("flash", "")
 
 
-def category_list(db: sqlite3.Connection, public_only: bool = False):
+def category_list(db: DBConn, public_only: bool = False):
     if public_only:
         cats = db.execute("SELECT * FROM categories WHERE is_public=1 ORDER BY sort_order,id").fetchall()
         return [(c, db.execute("SELECT * FROM guides WHERE category_id=? AND status='published' ORDER BY sort_order,id", (c["id"],)).fetchall()) for c in cats]
@@ -593,10 +605,30 @@ async def upload_image(request: Request, file: UploadFile = File(...)):
     except (UnidentifiedImageError, ValueError, OSError):
         return JSONResponse({"error":"지원하지 않는 이미지 형식입니다."},status_code=400)
     filename = f"{uuid4().hex}.webp"
-    (MEDIA_DIR / filename).write_bytes(buf.getvalue())
     with dbconn() as db:
+        if PG_ENABLED:
+            db.execute("INSERT INTO media_files(filename,data,mime_type,uploaded_at) VALUES (?,?,?,?)",
+                       (filename, buf.getvalue(), "image/webp", now()))
+        else:
+            (MEDIA_DIR / filename).write_bytes(buf.getvalue())
         log_event(db,user,"이미지 업로드",filename)
     return JSONResponse({"url":f"/media/{filename}"})
+
+
+
+
+if PG_ENABLED:
+    @app.get("/media/{filename}")
+    def stored_image(filename: str):
+        # Only images saved through the authenticated upload endpoint are served.
+        if not re.fullmatch(r"[a-f0-9]{32}\.webp", filename):
+            return Response(status_code=404)
+        with dbconn() as db:
+            row = db.execute("SELECT data,mime_type FROM media_files WHERE filename=?",(filename,)).fetchone()
+        if not row:
+            return Response(status_code=404)
+        return Response(content=bytes(row["data"]), media_type=row["mime_type"],
+                        headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/admin/users",response_class=HTMLResponse)
