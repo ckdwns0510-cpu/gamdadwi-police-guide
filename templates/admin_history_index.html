@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block title %}수정 이력 | 관리자{% endblock %}
+{% block content %}
+<div class="admin-page-heading"><div><span class="eyebrow">ACTIVITY & HISTORY</span><h1>수정 이력</h1><p>관리자 활동과 가이드의 과거 버전을 확인하세요.</p></div></div><div class="dashboard-grid"><section class="admin-panel"><div class="panel-heading"><h2>가이드별 수정 버전</h2></div><div class="history-guides">{% for g in versions %}<a href="/admin/guide/{{g.guide_id}}/history" class="admin-guide-row"><div><b>{{g.current_title}}</b><small>버전 {{g.version_count}}개</small></div><span>이력 보기 →</span></a>{% else %}<div class="empty-mini">아직 수정 이력이 없습니다.</div>{% endfor %}</div></section><section class="admin-panel"><div class="panel-heading"><h2>관리자 활동 기록</h2></div><div class="activity-list">{% for a in logs %}<div class="activity"><span class="activity-dot"></span><div><b>{{a.event}}</b><p>{{a.detail}}</p><small>{{a.actor_name}} · {{a.created_at|dt}}</small></div></div>{% else %}<div class="empty-mini">기록이 없습니다.</div>{% endfor %}</div></section></div>
+{% endblock %}

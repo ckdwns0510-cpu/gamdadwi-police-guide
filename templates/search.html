@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block title %}가이드 검색 | 감다뒤 경찰서{% endblock %}
+{% block content %}
+<div class="page-heading"><div class="public-container"><span class="eyebrow light">SEARCH GUIDES</span><h1>가이드 검색</h1><p>제목과 본문에서 필요한 정보를 찾아보세요.</p></div></div>
+<div class="public-container search-results-page"><form action="/search" method="get" class="search-page-form"><span class="search-glyph">⌕</span><input name="q" placeholder="검색어를 입력해 주세요" value="{{q}}" required autofocus><button type="submit">검색</button></form>
+{% if q %}<div class="search-caption">'<strong>{{q}}</strong>' 검색 결과 <strong>{{results|length}}</strong>건</div><div class="search-result-list">{% for g in results %}<a href="/guide/{{g.id}}" class="search-result"><span class="recent-topic">{{g.category_title}}</span><h2>{{g.title}}</h2><p>{{g.snippet or '안내 내용을 확인해 보세요.'}}</p><span class="search-result-footer">가이드 읽기 →</span></a>{% else %}<div class="empty-state"><h3>검색 결과가 없습니다.</h3><p>다른 검색어로 다시 시도해 보세요.</p></div>{% endfor %}</div>{% else %}<div class="empty-state search-intro"><h3>찾고 싶은 안내가 있나요?</h3><p>검색창에 궁금한 단어를 입력해 보세요.</p></div>{% endif %}
+</div>
+{% endblock %}

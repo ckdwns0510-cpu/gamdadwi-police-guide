@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}전체 가이드 | 감다뒤 경찰서{% endblock %}
+{% block content %}
+<div class="page-heading"><div class="public-container"><span class="eyebrow light">ALL GUIDES</span><h1>전체 시민 가이드</h1><p>주제별로 정리된 안내를 살펴보세요.</p></div></div>
+<div class="public-container all-guides-layout">
+ <aside class="guide-index-nav"><strong>안내 주제</strong>{% for cat,gs in categories %}<a href="#cat-{{cat.id}}">{{cat.title}} <span>{{gs|length}}</span></a>{% endfor %}</aside>
+ <div class="guide-index-main">{% for cat,gs in categories %}<section class="indexed-category" id="cat-{{cat.id}}"><div class="indexed-heading"><span class="number-mark">{{'%02d'|format(loop.index)}}</span><h2>{{cat.title}}</h2><span class="count-pill">{{gs|length}}개</span></div><div class="index-list">{% for g in gs %}<a href="/guide/{{g.id}}"><span>{{g.title}}</span><span>↗</span></a>{% else %}<div class="empty-mini">아직 공개된 가이드가 없습니다.</div>{% endfor %}</div></section>{% else %}<div class="empty-state">공개된 가이드가 없습니다.</div>{% endfor %}</div>
+</div>
+{% endblock %}

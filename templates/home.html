@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}감다뒤 경찰서 | 시민 가이드{% endblock %}
+{% block content %}
+<section class="home-hero">
+ <div class="hero-inner">
+   <div class="hero-copy"><span class="eyebrow light">CITIZEN INFORMATION CENTER</span><h1>시민을 위한 안내,<br><em>필요한 정보를 한 곳에서.</em></h1><p>감다뒤 경찰서 시민 가이드에 오신 것을 환영합니다.<br>궁금한 내용을 빠르게 찾아보세요.</p>
+   <form method="get" action="/search" class="hero-search"><label class="sr-only" for="q">가이드 검색</label><span class="search-glyph">⌕</span><input id="q" name="q" placeholder="무엇을 찾고 계신가요?" required autocomplete="off"><button type="submit">가이드 검색 →</button></form>
+   </div>
+   <aside class="hero-panel"><span class="hero-panel-tiny">QUICK OVERVIEW</span><div class="hero-panel-head">알아두면 도움이 되는<br><strong>시민 안내서</strong></div><div class="hero-metrics"><div><b>{{categories|length}}</b><span>안내 주제</span></div><div><b>{{total_guides}}</b><span>공개 가이드</span></div></div><a href="/guides" class="hero-quick-link">전체 가이드 살펴보기 <span>↗</span></a></aside>
+ </div>
+ <div class="hero-ambient hero-ambient-one"></div><div class="hero-ambient hero-ambient-two"></div>
+</section>
+<section class="public-container section-space">
+ <div class="section-head"><div><span class="eyebrow">GUIDE CATEGORIES</span><h2>분야별 시민 안내</h2><p>알고 싶은 주제를 선택해 상세 내용을 확인하세요.</p></div><a class="text-link" href="/guides">모든 가이드 보기 →</a></div>
+ {% if categories %}
+ <div class="category-grid">
+ {% for category, guides in categories %}
+ <article class="category-card"><div class="category-card-top"><span class="category-index">{{'%02d'|format(loop.index)}}</span><span class="count-pill">{{guides|length}}개 안내</span></div><h3>{{category.title}}</h3><div class="category-guides">{% for guide in guides[:3] %}<a href="/guide/{{guide.id}}">{{guide.title}} <span>↗</span></a>{% else %}<span class="muted-small">준비 중인 가이드입니다.</span>{% endfor %}</div><a href="/guides#cat-{{category.id}}" class="category-card-bottom">분야별 가이드 보기 <span>→</span></a></article>
+ {% endfor %}
+ </div>
+ {% else %}<div class="empty-state"><h3>아직 공개된 주제가 없습니다.</h3><p>가이드가 등록되면 이곳에 표시됩니다.</p></div>{% endif %}
+</section>
+<section class="recent-section"><div class="public-container"><div class="section-head"><div><span class="eyebrow">RECENT UPDATES</span><h2>최근 업데이트된 가이드</h2><p>새롭게 등록되거나 수정된 정보를 확인하세요.</p></div></div><div class="recent-list">
+{% for g in recently %}<a href="/guide/{{g.id}}" class="recent-row"><div><span class="recent-topic">{{g.category_title}}</span><strong>{{g.title}}</strong></div><div class="recent-meta"><time>{{g.updated_at|dt}}</time><span>↗</span></div></a>{% else %}<div class="muted-small">최근 공개된 글이 없습니다.</div>{% endfor %}
+</div></div></section>
+{% endblock %}
